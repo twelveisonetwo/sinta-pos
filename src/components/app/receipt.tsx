@@ -24,7 +24,7 @@ export interface ReceiptData {
 /** 80mm-style receipt. Prints on its own (everything else is hidden when printing). */
 export function Receipt({ data }: { data: ReceiptData }) {
   return (
-    <div className="receipt mx-auto w-full max-w-[380px] rounded-lg border bg-white p-6 font-mono text-[13px] leading-relaxed text-black shadow-sm print:max-w-[76mm] print:rounded-none print:border-0 print:p-0 print:shadow-none">
+    <div className="receipt mx-auto w-full max-w-[380px] rounded-lg border bg-white p-6 tabular text-[13px] leading-relaxed text-black shadow-sm print:max-w-[76mm] print:rounded-none print:border-0 print:p-0 print:shadow-none">
       <div className="text-center">
         <p className="text-base font-bold">{data.business.name}</p>
         {data.business.address && <p>{data.business.address}</p>}
