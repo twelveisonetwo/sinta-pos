@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, Boxes, Check, Minus, Plus, Search, ShoppingCart, Tag, Trash2, UserRound, X } from "lucide-react";
+import { Ban, Boxes, Check, MonitorSmartphone, Minus, Plus, Search, ShoppingCart, Tag, Trash2, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,7 @@ import { LEVEL_LABELS, type AppSettings } from "@/lib/types";
 import { PaymentDialog } from "./payment-dialog";
 import { DiscountDialog } from "./discount-dialog";
 import { StockDialog, type StockTarget } from "@/components/app/stock-dialog";
+import { useCustomerDisplayBroadcast, type DisplayState } from "@/lib/customer-display";
 
 export interface PosProduct extends CartProduct {
   image_url: string | null;
@@ -36,6 +37,18 @@ interface Props {
   settings: AppSettings;
   isAdmin: boolean;
   cashierName: string;
+  userId: string;
+  reservation: PosReservation | null;
+}
+
+export interface PosReservation {
+  id: string;
+  code: string;
+  productId: string;
+  quantity: number;
+  name: string;
+  grade: string;
+  section: string;
 }
 
 export interface StudentInfo {
@@ -44,13 +57,20 @@ export interface StudentInfo {
   section: string;
 }
 
-export function PosScreen({ products, categories, settings, isAdmin, cashierName }: Props) {
+export function PosScreen({ products, categories, settings, isAdmin, cashierName, userId, reservation }: Props) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("all");
-  const [lines, setLines] = useState<CartLine[]>([]);
+  // Paying for a reservation: start with its item and student filled in.
+  const [paying4, setPaying4] = useState<PosReservation | null>(reservation);
+  const [lines, setLines] = useState<CartLine[]>(() => {
+    const p = reservation && products.find((x) => x.id === reservation.productId);
+    return p && reservation ? addToCart([], p, reservation.quantity) : [];
+  });
   const [discount, setDiscount] = useState(0);
-  const [student, setStudent] = useState<StudentInfo>({ name: "", grade: "", section: "" });
+  const [student, setStudent] = useState<StudentInfo>(
+    reservation ? { name: reservation.name, grade: reservation.grade, section: reservation.section } : { name: "", grade: "", section: "" },
+  );
   const [paying, setPaying] = useState(false);
   const [discountOpen, setDiscountOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -71,6 +91,20 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
     [lines, byId],
   );
   const totals = calculateTotals(freshLines, discount, settings.tax);
+
+  // Second screen for the customer (/display on another device).
+  const [lastPaid, setLastPaid] = useState<Extract<DisplayState, { status: "paid" }> | null>(null);
+  const displayState = useMemo<DisplayState>(() => {
+    if (freshLines.length > 0) {
+      return {
+        status: "cart",
+        lines: freshLines.map((l) => ({ name: l.product.name, quantity: l.quantity, lineTotal: lineTotal(l) })),
+        subtotal: totals.subtotal, discount: totals.discount, total: totals.total, studentName: student.name.trim(),
+      };
+    }
+    return lastPaid ?? { status: "idle" };
+  }, [freshLines, totals.subtotal, totals.discount, totals.total, student.name, lastPaid]);
+  useCustomerDisplayBroadcast(userId, displayState);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -109,6 +143,10 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
   }
 
   function resetSale() {
+    if (paying4) {
+      setPaying4(null);
+      router.replace("/pos");
+    }
     setLines([]);
     setDiscount(0);
     setStudent({ name: "", grade: "", section: "" });
@@ -182,11 +220,22 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
                 <span className="hidden sm:inline">{stockMode ? "Done" : "Edit stock"}</span>
               </Button>
             )}
+            <Button variant="outline" className="h-12 rounded-lg px-3" asChild>
+              <a href="/display" target="_blank" rel="noopener" aria-label="Open the customer screen" title="Customer screen">
+                <MonitorSmartphone className="size-5" />
+              </a>
+            </Button>
             <div className="hidden text-right text-xs text-muted-foreground lg:block">
               <p>Cashier</p>
               <p className="font-medium text-foreground">{cashierName}</p>
             </div>
           </div>
+          {paying4 && (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-gold/60 bg-gold/10 px-4 py-3 text-sm">
+              <span>Taking payment for reservation <b>{paying4.code}</b> · {paying4.name}</span>
+              <button className="text-muted-foreground hover:text-foreground" onClick={() => { setPaying4(null); router.replace("/pos"); }}>Not now</button>
+            </div>
+          )}
           {stockMode && (
             <div className="flex items-center gap-2 rounded-lg bg-primary/10 px-4 py-3 text-sm font-medium text-primary">
               <Boxes className="size-4" /> Tap any product to set how many you have. Tap Done when finished.
@@ -321,7 +370,9 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
         quickCash={settings.pos.quick_cash_fils}
         receiptSettings={settings}
         cashierName={cashierName}
-        onCompleted={() => {
+        reservationId={paying4?.id ?? null}
+        onCompleted={(r) => {
+          setLastPaid({ status: "paid", total: r.totalFils, received: r.receivedFils, change: r.changeFils });
           resetSale();
           router.refresh();
         }}

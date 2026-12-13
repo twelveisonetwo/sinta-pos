@@ -10,9 +10,9 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 const display = Cormorant_Garamond({ variable: "--font-display", subsets: ["latin"], weight: ["500", "600", "700"] });
 
 export const metadata: Metadata = {
-  title: { default: "School POS", template: "%s · School POS" },
+  title: { default: "Glam Glow Go", template: "%s · Glam Glow Go" },
   description: "Cashier, inventory and sales for the school stall",
-  appleWebApp: { capable: true, title: "School POS", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Glam Glow Go", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {

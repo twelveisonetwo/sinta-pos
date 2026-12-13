@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { AppSettings } from "@/lib/types";
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  business: { name: "School Stall", address: "", phone: "", vat_number: "", receipt_footer: "Thank you for your purchase!" },
+  business: { name: "Glam Glow Go", address: "", phone: "", vat_number: "", receipt_footer: "Thank you for your purchase!" },
   tax: { enabled: false, rate_bp: 1000, inclusive: true, label: "VAT" },
   inventory: { allow_negative_stock: false },
   pos: { quick_cash_fils: [500, 1000, 5000, 10000, 20000], allow_cashier_discount: true, timezone: "Asia/Bahrain" },

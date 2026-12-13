@@ -243,7 +243,7 @@ create table public.application_settings (
 
 insert into public.application_settings (key, value) values
   ('business', jsonb_build_object(
-      'name', 'School Stall',
+      'name', 'Glam Glow Go',
       'address', '',
       'phone', '',
       'vat_number', '',
