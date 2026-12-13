@@ -35,7 +35,7 @@ export function CustomerDisplay({ userId, businessName }: { userId: string; busi
   return (
     <main className="flex h-dvh flex-col bg-background">
       <header className="flex items-center justify-between border-b px-8 py-5">
-        <p className="font-display text-3xl">{businessName}</p>
+        <p className="font-semibold tracking-tight text-3xl">{businessName}</p>
         <span className={connected ? "size-2.5 rounded-full bg-success" : "size-2.5 animate-pulse rounded-full bg-muted-foreground/40"} title={connected ? "Connected to the till" : "Connecting…"} />
       </header>
 
@@ -64,7 +64,7 @@ export function CustomerDisplay({ userId, businessName }: { userId: string; busi
             {state.discount > 0 && <div className="flex justify-between text-lg text-muted-foreground"><span>Discount</span><span className="tabular">-{formatBHD(state.discount)}</span></div>}
             <div className="mt-4 border-t pt-6">
               <p className="text-xs font-medium uppercase tracking-[0.3em] text-muted-foreground">Total</p>
-              <p className="font-display text-7xl text-primary">{formatBHD(state.total)}</p>
+              <p className="font-semibold tracking-tight text-7xl text-primary">{formatBHD(state.total)}</p>
             </div>
           </aside>
         </div>
@@ -76,10 +76,10 @@ export function CustomerDisplay({ userId, businessName }: { userId: string; busi
           <div className="grid grid-cols-3 gap-10 text-left">
             <div><p className="text-sm text-muted-foreground">Total</p><p className="tabular text-3xl">{formatBHD(state.total)}</p></div>
             <div><p className="text-sm text-muted-foreground">Paid</p><p className="tabular text-3xl">{formatBHD(state.received)}</p></div>
-            <div><p className="text-sm text-muted-foreground">Change</p><p className="font-display text-5xl text-primary">{formatBHD(state.change)}</p></div>
+            <div><p className="text-sm text-muted-foreground">Change</p><p className="font-semibold tracking-tight text-5xl text-primary">{formatBHD(state.change)}</p></div>
           </div>
           <div className="h-px w-16 bg-gold" />
-          <p className="font-display text-3xl">See you again!</p>
+          <p className="font-semibold tracking-tight text-3xl">See you again!</p>
         </div>
       )}
     </main>

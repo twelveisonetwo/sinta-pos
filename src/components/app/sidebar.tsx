@@ -76,9 +76,9 @@ function Brand({ compact }: { compact: boolean }) {
   return (
     <div className={cn("mb-6 flex items-center gap-2 px-1", compact && "justify-center")}>
       {compact ? (
-        <span className="font-display flex size-10 items-center justify-center rounded-full border border-sidebar-primary/50 text-xl text-sidebar-primary">G</span>
+        <span className="font-semibold tracking-tight flex size-10 items-center justify-center rounded-full border border-sidebar-primary/50 text-xl text-sidebar-primary">G</span>
       ) : (
-        <span className="font-display text-2xl leading-none">Glam Glow <span className="text-sidebar-primary">Go</span></span>
+        <span className="font-semibold tracking-tight text-2xl leading-none">Glam Glow <span className="text-sidebar-primary">Go</span></span>
       )}
     </div>
   );
@@ -121,7 +121,7 @@ export function MobileNav({ user }: { user: CurrentUser }) {
           <UserBlock user={user} compact={false} />
         </SheetContent>
       </Sheet>
-      <span className="font-display text-lg">Glam Glow Go</span>
+      <span className="font-semibold tracking-tight text-lg">Glam Glow Go</span>
     </header>
   );
 }

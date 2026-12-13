@@ -7,7 +7,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-mono: var(--font-geist-sans);
   --color-gold: var(--gold);
   --color-gold-foreground: var(--gold-foreground);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -141,8 +141,8 @@
 
 .tabular { font-variant-numeric: tabular-nums; }
 
-/* Page titles and big totals use the display serif. */
-h1, .font-display { font-family: var(--font-display), Georgia, serif; font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: lining-nums tabular-nums; }
+/* One font everywhere (Geist). Titles are just heavier. */
+h1 { font-weight: 600; letter-spacing: -0.02em; }
 
 @media print {
   @page { margin: 6mm; }

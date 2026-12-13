@@ -571,7 +571,7 @@ function CartPanel(props: {
           )}
           <div className="flex items-baseline justify-between pt-2 text-lg font-semibold">
             <dt>Total</dt>
-            <dd className="tabular font-display text-3xl text-primary">{formatBHD(totals.total)}</dd>
+            <dd className="tabular font-semibold tracking-tight text-3xl text-primary">{formatBHD(totals.total)}</dd>
           </div>
         </dl>
         {props.blockers.length > 0 && lines.length > 0 && (
