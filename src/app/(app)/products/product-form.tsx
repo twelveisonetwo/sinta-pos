@@ -131,7 +131,7 @@ function ProductFormBody({ onOpenChange, product, categories, onBusy }: Props & 
         <div className="grid gap-4 sm:grid-cols-[140px_1fr]">
           <div className="space-y-2">
             <Label>Picture</Label>
-            <label className="relative flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-xl border-2 border-dashed text-xs text-muted-foreground hover:bg-muted/50">
+            <label className="relative flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 overflow-hidden rounded-lg border-2 border-dashed text-xs text-muted-foreground hover:bg-muted/50">
               {imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={imageUrl} alt="" className="absolute inset-0 size-full object-cover" />
@@ -194,7 +194,7 @@ function ProductFormBody({ onOpenChange, product, categories, onBusy }: Props & 
           <Textarea id="pdesc" rows={2} value={f.description} onChange={(e) => set("description", e.target.value)} maxLength={1000} />
         </div>
 
-        <div className="space-y-2 rounded-xl border p-4">
+        <div className="space-y-2 rounded-lg border p-4">
           <p className="text-sm font-medium">Who can buy this?</p>
           <div className="flex flex-wrap gap-4">
             {LEVELS.map((l) => (
@@ -212,7 +212,7 @@ function ProductFormBody({ onOpenChange, product, categories, onBusy }: Props & 
           <p className="text-xs text-muted-foreground">For an elementary-only service, tick only Elementary.</p>
         </div>
 
-        <div className="space-y-3 rounded-xl border p-4">
+        <div className="space-y-3 rounded-lg border p-4">
           <label className="flex items-center justify-between gap-4">
             <span>
               <span className="block text-sm font-medium">Track stock</span>

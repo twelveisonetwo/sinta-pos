@@ -35,7 +35,7 @@ export function PaymentDialog(props: Props) {
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
       <DialogContent
         showCloseButton={false}
-        className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-none flex-col gap-0 rounded-none p-0 sm:h-auto sm:max-h-[95dvh] sm:max-w-4xl sm:rounded-2xl"
+        className="flex h-[100dvh] max-h-[100dvh] w-screen max-w-none flex-col gap-0 rounded-none p-0 sm:h-auto sm:max-h-[95dvh] sm:max-w-4xl sm:rounded-lg"
         onInteractOutside={(e) => e.preventDefault()}
         onEscapeKeyDown={(e) => busy && e.preventDefault()}
       >
@@ -145,7 +145,7 @@ function PaymentBody(props: Props & { onBusy: (b: boolean) => void }) {
           <div className="grid min-h-0 flex-1 gap-0 overflow-y-auto md:grid-cols-[1fr_1.1fr]">
             {/* Left: amounts */}
             <div className="flex flex-col gap-4 border-b p-5 md:border-b-0 md:border-r">
-              <div className="rounded-2xl bg-muted/60 p-4 text-center">
+              <div className="rounded-lg bg-muted/60 p-4 text-center">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Total due</p>
                 <p className="tabular mt-1 text-4xl font-bold tracking-tight lg:text-5xl">{formatBHD(totals.total)}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
@@ -158,7 +158,7 @@ function PaymentBody(props: Props & { onBusy: (b: boolean) => void }) {
                 <p className="mb-1 text-sm font-medium text-muted-foreground">Cash received</p>
                 <div
                   className={cn(
-                    "tabular flex h-16 items-center justify-end rounded-xl border-2 bg-background px-4 text-3xl font-semibold",
+                    "tabular flex h-16 items-center justify-end rounded-lg border-2 bg-background px-4 text-3xl font-semibold",
                     input ? "border-primary" : "border-dashed text-muted-foreground",
                   )}
                   aria-live="polite"
@@ -169,7 +169,7 @@ function PaymentBody(props: Props & { onBusy: (b: boolean) => void }) {
 
               <div
                 className={cn(
-                  "rounded-2xl p-4 text-center transition-colors",
+                  "rounded-lg p-4 text-center transition-colors",
                   !input
                     ? "bg-muted/60"
                     : payment.sufficient
@@ -256,7 +256,7 @@ function SuccessView({ result, onNewSale }: { result: CheckoutResult; onNewSale:
           Total <span className="tabular font-semibold">{formatBHD(result.totalFils)}</span>
         </p>
       </div>
-      <div className="w-full max-w-md rounded-2xl bg-emerald-500/12 p-6 text-emerald-700 dark:text-emerald-300">
+      <div className="w-full max-w-md rounded-lg bg-emerald-500/12 p-6 text-emerald-700 dark:text-emerald-300">
         <p className="text-sm font-semibold uppercase tracking-wider">Give change</p>
         <p className="tabular text-6xl font-bold tracking-tight">{formatBHD(result.changeFils)}</p>
       </div>

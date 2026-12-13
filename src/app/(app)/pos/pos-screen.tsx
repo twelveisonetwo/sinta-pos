@@ -158,7 +158,7 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search by name or SKU"
-                className="h-12 rounded-xl pl-10 text-base"
+                className="h-12 rounded-lg pl-10 text-base"
                 aria-label="Search products"
               />
               {query && (
@@ -174,7 +174,7 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
             {isAdmin && (
               <Button
                 variant={stockMode ? "default" : "outline"}
-                className="h-12 rounded-xl px-4"
+                className="h-12 rounded-lg px-4"
                 onClick={() => setStockMode((m) => !m)}
                 aria-pressed={stockMode}
               >
@@ -188,7 +188,7 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
             </div>
           </div>
           {stockMode && (
-            <div className="flex items-center gap-2 rounded-xl bg-primary/10 px-4 py-3 text-sm font-medium text-primary">
+            <div className="flex items-center gap-2 rounded-lg bg-primary/10 px-4 py-3 text-sm font-medium text-primary">
               <Boxes className="size-4" /> Tap any product to set how many you have. Tap Done when finished.
             </div>
           )}
@@ -224,8 +224,8 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
                     onClick={() => add(p)}
                     disabled={blocked || out}
                     className={cn(
-                      "group relative flex flex-col overflow-hidden rounded-xl border bg-card text-left shadow-sm transition",
-                      "active:scale-[0.98] enabled:hover:border-primary/60 enabled:hover:shadow-md",
+                      "group relative flex flex-col overflow-hidden rounded-lg border bg-card text-left transition",
+                      "active:scale-[0.98] enabled:hover:border-gold",
                       "disabled:cursor-not-allowed disabled:opacity-45",
                       inCart > 0 && "border-primary ring-2 ring-primary/30",
                       stockMode && "border-dashed border-primary/60",
@@ -247,7 +247,7 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
                         <span
                           className={cn(
                             "absolute bottom-2 right-2 rounded-full px-2.5 py-1 text-xs font-semibold shadow-sm",
-                            p.stock <= 0 ? "bg-destructive text-white" : low ? "bg-amber-500 text-white" : "bg-background/90 text-foreground",
+                            p.stock <= 0 ? "bg-destructive text-white" : low ? "bg-gold text-gold-foreground" : "bg-background/90 text-foreground",
                           )}
                         >
                           {p.stock <= 0 ? "Sold out" : `${p.stock} left`}
@@ -264,7 +264,7 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
                         </span>
                       )}
                       {p.eligible_levels.length < 3 && (
-                        <Badge className="absolute left-2 top-2 bg-amber-500 text-white hover:bg-amber-500">
+                        <Badge className="absolute left-2 top-2 rounded-sm bg-gold text-gold-foreground hover:bg-gold">
                           {p.eligible_levels.map((l) => (l === "elementary" ? "Elem" : l === "middle" ? "Middle" : "High")).join(" + ")} only
                         </Badge>
                       )}
@@ -362,11 +362,10 @@ function CategoryChip({ active, onClick, color, children }: { active: boolean; o
     <button
       onClick={onClick}
       className={cn(
-        "flex h-12 shrink-0 items-center gap-2 rounded-xl border-2 px-5 text-sm font-semibold transition active:scale-[0.97]",
-        active ? "text-white shadow-md" : "bg-card hover:bg-muted",
+        "flex h-11 shrink-0 items-center gap-2 rounded-md border px-5 text-sm font-medium tracking-wide transition active:scale-[0.97]",
+        active ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-primary/40",
       )}
-      style={active ? { backgroundColor: color, borderColor: color } : { borderColor: `${color}55` }}
-    >
+      >
       {!active && <span className="size-2.5 rounded-full" style={{ backgroundColor: color }} />}
       {children}
     </button>
@@ -521,7 +520,7 @@ function CartPanel(props: {
           )}
           <div className="flex items-baseline justify-between pt-2 text-lg font-semibold">
             <dt>Total</dt>
-            <dd className="tabular text-2xl text-primary">{formatBHD(totals.total)}</dd>
+            <dd className="tabular font-display text-3xl text-primary">{formatBHD(totals.total)}</dd>
           </div>
         </dl>
         {props.blockers.length > 0 && lines.length > 0 && (

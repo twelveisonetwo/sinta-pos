@@ -1,5 +1,4 @@
 import { redirect } from "next/navigation";
-import { Store } from "lucide-react";
 import { getCurrentUser } from "@/lib/auth";
 import { LoginForm } from "./login-form";
 
@@ -10,14 +9,23 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   if (user) redirect("/");
   const { next, disabled } = await searchParams;
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-gradient-to-br from-primary/10 via-background to-pink-500/10 p-4">
-      <div className="w-full max-w-sm rounded-2xl border bg-card p-8 shadow-xl shadow-primary/5">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <div className="mb-3 flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-            <Store className="size-6" />
-          </div>
-          <h1 className="text-xl font-semibold">School POS</h1>
-          <p className="text-sm text-muted-foreground">Sign in to start selling</p>
+    <main className="grid min-h-dvh lg:grid-cols-2">
+      <div className="relative hidden flex-col items-center justify-center gap-6 bg-sidebar p-12 text-sidebar-foreground lg:flex">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo.png" alt="" className="size-40 rounded-full ring-1 ring-sidebar-primary/40" />
+        <div className="text-center">
+          <p className="font-display text-4xl">School POS</p>
+          <p className="mt-2 text-xs font-medium uppercase tracking-[0.3em] text-sidebar-primary">Cashier · Stock · Sales</p>
+        </div>
+      </div>
+      <div className="flex items-center justify-center p-6">
+      <div className="w-full max-w-sm">
+        <div className="mb-10 flex flex-col items-center text-center lg:items-start lg:text-left">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.png" alt="" className="mb-5 size-16 rounded-full lg:hidden" />
+          <h1 className="text-4xl">Welcome back</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Sign in to open the till.</p>
+          <div className="mt-4 h-px w-12 bg-gold" />
         </div>
         {disabled && (
           <p className="mb-4 rounded-md bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-300">
@@ -25,6 +33,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </p>
         )}
         <LoginForm next={next} />
+      </div>
       </div>
     </main>
   );
