@@ -2,14 +2,11 @@
 
 import { useMemo, useRef, useState, useTransition } from "react";
 import Papa from "papaparse";
-import { Archive, ArchiveRestore, Download, EyeOff, MoreHorizontal, Pencil, Plus, Search, Trash2, Upload, Eye } from "lucide-react";
+import { Archive, ArchiveRestore, Boxes, Download, EyeOff, MoreHorizontal, Pencil, Plus, Search, Trash2, Upload, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -22,6 +19,7 @@ import { formatBHD } from "@/lib/money";
 import type { SchoolLevel } from "@/lib/cart";
 import { deleteProduct, importProducts, setProductStatus, type ImportRow } from "./actions";
 import { ProductForm } from "./product-form";
+import { StockDialog, type StockTarget } from "@/components/app/stock-dialog";
 
 export interface ProductRow {
   id: string;
@@ -60,6 +58,7 @@ export function ProductsTable({ products, categories }: { products: ProductRow[]
   const [editing, setEditing] = useState<ProductRow | null>(null);
   const [creating, setCreating] = useState(false);
   const [confirm, setConfirm] = useState<{ kind: "archive" | "delete"; product: ProductRow } | null>(null);
+  const [stockTarget, setStockTarget] = useState<StockTarget | null>(null);
   const [pending, startTransition] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
   const catName = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories]);
@@ -135,14 +134,6 @@ export function ProductsTable({ products, categories }: { products: ProductRow[]
           <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or SKU" className="h-10 pl-9" />
         </div>
-        <Select value={cat} onValueChange={setCat}>
-          <SelectTrigger className="h-10 w-44"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All categories</SelectItem>
-            <SelectItem value="none">No category</SelectItem>
-            {categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
         <div className="flex rounded-lg border p-0.5">
           {(["active", "inactive", "archived", "all"] as StatusFilter[]).map((s) => (
             <button
@@ -162,68 +153,99 @@ export function ProductsTable({ products, categories }: { products: ProductRow[]
         </div>
       </div>
 
-      <Card className="overflow-hidden p-0">
-        <Table>
-          <TableHeader>
-            <TableRow className="bg-muted/50">
-              <TableHead className="pl-4">Product</TableHead>
-              <TableHead>Category</TableHead>
-              <TableHead className="text-right">Price</TableHead>
-              <TableHead className="text-right">Stock</TableHead>
-              <TableHead>Available to</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="w-12" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {filtered.length === 0 && (
-              <TableRow><TableCell colSpan={7} className="py-12 text-center text-muted-foreground">No products found.</TableCell></TableRow>
-            )}
-            {filtered.map((p) => {
-              const c = p.category_id ? catName.get(p.category_id) : null;
-              const low = p.track_inventory && p.stock <= p.min_stock;
-              return (
-                <TableRow key={p.id} className="cursor-pointer" onClick={() => setEditing(p)}>
-                  <TableCell className="pl-4">
-                    <div className="flex items-center gap-3">
-                      <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg text-sm font-semibold" style={{ backgroundColor: `${c?.color ?? "#64748b"}22`, color: c?.color ?? "#64748b" }}>
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {p.image_url ? <img src={p.image_url} alt="" className="size-full object-cover" /> : p.name.slice(0, 1)}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate font-medium">{p.name}</p>
-                        <p className="text-xs text-muted-foreground">{p.sku ?? "No SKU"}</p>
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>{c ? <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full" style={{ backgroundColor: c.color }} />{c.name}</span> : <span className="text-muted-foreground">—</span>}</TableCell>
-                  <TableCell className="tabular text-right font-medium">{formatBHD(p.price_fils)}</TableCell>
-                  <TableCell className={cn("tabular text-right", low && "font-semibold text-destructive")}>
-                    {p.track_inventory ? p.stock : <span className="text-xs text-muted-foreground">Service</span>}
-                  </TableCell>
-                  <TableCell className="text-sm">{p.eligible_levels.length < 3 ? <Badge variant="outline" className="border-amber-500/50 text-amber-700 dark:text-amber-300">{levelText(p.eligible_levels)}</Badge> : <span className="text-muted-foreground">Everyone</span>}</TableCell>
-                  <TableCell><span className={cn("rounded-full px-2.5 py-1 text-xs font-medium capitalize", STATUS_STYLE[p.status])}>{p.status}</span></TableCell>
-                  <TableCell onClick={(e) => e.stopPropagation()}>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon" aria-label={`Actions for ${p.name}`}><MoreHorizontal /></Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => setEditing(p)}><Pencil /> Edit</DropdownMenuItem>
-                        {p.status === "active" && <DropdownMenuItem onClick={() => changeStatus(p, "inactive")}><EyeOff /> Disable</DropdownMenuItem>}
-                        {p.status !== "active" && <DropdownMenuItem onClick={() => changeStatus(p, "active")}>{p.status === "archived" ? <ArchiveRestore /> : <Eye />} {p.status === "archived" ? "Restore" : "Enable"}</DropdownMenuItem>}
-                        {p.status !== "archived" && <DropdownMenuItem onClick={() => setConfirm({ kind: "archive", product: p })}><Archive /> Archive</DropdownMenuItem>}
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem variant="destructive" onClick={() => setConfirm({ kind: "delete", product: p })}><Trash2 /> Delete</DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </Card>
+      <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+        {[{ id: "all", name: "All", color: "#64748b" }, ...categories].map((c) => {
+          const active = cat === c.id;
+          return (
+            <button
+              key={c.id}
+              onClick={() => setCat(c.id)}
+              className={cn(
+                "flex h-12 shrink-0 items-center gap-2 rounded-xl border-2 px-5 text-sm font-semibold transition active:scale-[0.97]",
+                active ? "text-white shadow-md" : "bg-card hover:bg-muted",
+              )}
+              style={active ? { backgroundColor: c.color, borderColor: c.color } : { borderColor: `${c.color}55` }}
+            >
+              {!active && <span className="size-2.5 rounded-full" style={{ backgroundColor: c.color }} />}
+              {c.name}
+            </button>
+          );
+        })}
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="rounded-xl border border-dashed py-16 text-center text-muted-foreground">No products found.</div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
+          {filtered.map((p) => {
+            const c = p.category_id ? catName.get(p.category_id) : null;
+            const color = c?.color ?? "#64748b";
+            const low = p.track_inventory && p.stock <= p.min_stock;
+            return (
+              <div
+                key={p.id}
+                className={cn(
+                  "group relative flex flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition hover:border-primary/60 hover:shadow-md",
+                  p.status !== "active" && "opacity-60",
+                )}
+              >
+                <button onClick={() => setEditing(p)} className="text-left" aria-label={`Edit ${p.name}`}>
+                  <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden" style={{ backgroundColor: `${color}1f` }}>
+                    {p.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={p.image_url} alt="" className="size-full object-cover" loading="lazy" />
+                    ) : (
+                      <span className="text-4xl font-semibold" style={{ color }}>{p.name.slice(0, 1)}</span>
+                    )}
+                    {p.eligible_levels.length < 3 && (
+                      <Badge className="absolute left-2 top-2 bg-amber-500 text-white hover:bg-amber-500">{levelText(p.eligible_levels)}</Badge>
+                    )}
+                    {p.status !== "active" && (
+                      <span className={cn("absolute right-2 top-2 rounded-full px-2.5 py-1 text-xs font-medium capitalize", STATUS_STYLE[p.status])}>{p.status}</span>
+                    )}
+                  </div>
+                  <div className="space-y-1 p-3 pb-2">
+                    <p className="line-clamp-2 text-sm font-medium leading-snug">{p.name}</p>
+                    <p className="tabular text-base font-semibold text-primary">{formatBHD(p.price_fils)}</p>
+                  </div>
+                </button>
+                <div className="mt-auto flex items-center justify-between gap-1 px-3 pb-3">
+                  <button
+                    onClick={() => setStockTarget({ id: p.id, name: p.name, stock: p.stock, track_inventory: p.track_inventory })}
+                    className={cn(
+                      "flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition hover:bg-muted",
+                      p.track_inventory && p.stock <= 0 && "border-destructive/50 text-destructive",
+                      low && p.stock > 0 && "border-amber-500/60 text-amber-700 dark:text-amber-300",
+                    )}
+                  >
+                    <Boxes className="size-3.5" />
+                    {p.track_inventory ? (p.stock <= 0 ? "Sold out" : `${p.stock} left`) : "No count"}
+                  </button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="size-9" aria-label={`Actions for ${p.name}`}><MoreHorizontal /></Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onClick={() => setEditing(p)}><Pencil /> Edit</DropdownMenuItem>
+                      {p.status === "active" && <DropdownMenuItem onClick={() => changeStatus(p, "inactive")}><EyeOff /> Hide from cashier</DropdownMenuItem>}
+                      {p.status !== "active" && <DropdownMenuItem onClick={() => changeStatus(p, "active")}>{p.status === "archived" ? <ArchiveRestore /> : <Eye />} {p.status === "archived" ? "Restore" : "Show in cashier"}</DropdownMenuItem>}
+                      {p.status !== "archived" && <DropdownMenuItem onClick={() => setConfirm({ kind: "archive", product: p })}><Archive /> Archive</DropdownMenuItem>}
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem variant="destructive" onClick={() => setConfirm({ kind: "delete", product: p })}><Trash2 /> Delete</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </div>
+            );
+          })}
+          <button
+            onClick={() => setCreating(true)}
+            className="flex min-h-48 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed text-sm font-medium text-muted-foreground transition hover:border-primary hover:text-primary"
+          >
+            <Plus className="size-8" /> Add product
+          </button>
+        </div>
+      )}
       <p className="text-xs text-muted-foreground">
         CSV columns: name, sku, category, price (BD, e.g. 1.500), description, opening_stock, min_stock, status, track_inventory (yes/no), levels (all, elementary, middle, high).
         Rows with an existing SKU update that product.
@@ -235,6 +257,8 @@ export function ProductsTable({ products, categories }: { products: ProductRow[]
         product={editing}
         categories={categories}
       />
+
+      <StockDialog product={stockTarget} onClose={() => setStockTarget(null)} />
 
       <AlertDialog open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)}>
         <AlertDialogContent>

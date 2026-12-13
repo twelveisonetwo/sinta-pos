@@ -42,5 +42,6 @@ export function ok<T>(data: T): ActionResult<T> {
 }
 
 export function fail(e: unknown): { ok: false; error: string } {
+  if (!(e instanceof AuthError) && !(e instanceof ZodError)) console.error("[action] failed", e);
   return { ok: false, error: friendlyError(e) };
 }

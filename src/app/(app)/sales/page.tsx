@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Download } from "lucide-react";
+import { Download, ReceiptText } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/app/page-header";
@@ -63,11 +63,12 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
               <TableHead className="text-right">Total</TableHead>
               <TableHead className="text-right">Cash in</TableHead>
               <TableHead className="text-right">Change</TableHead>
-              <TableHead className="pr-4">Status</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead className="pr-4 text-right">Receipt</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.length === 0 && <TableRow><TableCell colSpan={9} className="py-12 text-center text-muted-foreground">No sales found.</TableCell></TableRow>}
+            {rows.length === 0 && <TableRow><TableCell colSpan={10} className="py-12 text-center text-muted-foreground">No sales found.</TableCell></TableRow>}
             {rows.map((s) => (
               <TableRow key={s.id} className="relative">
                 <TableCell className="pl-4 font-medium">
@@ -83,7 +84,12 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
                 <TableCell className="tabular text-right font-semibold">{formatBHD(Number(s.total_fils))}</TableCell>
                 <TableCell className="tabular text-right text-muted-foreground">{formatBHD(Number(s.amount_received_fils))}</TableCell>
                 <TableCell className="tabular text-right text-muted-foreground">{formatBHD(Number(s.change_fils))}</TableCell>
-                <TableCell className="pr-4"><span className={cn("whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium", STATUS_STYLE[s.status])}>{SALE_STATUS_LABELS[s.status]}</span></TableCell>
+                <TableCell><span className={cn("whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium", STATUS_STYLE[s.status])}>{SALE_STATUS_LABELS[s.status]}</span></TableCell>
+                <TableCell className="pr-4 text-right">
+                  <Button variant="outline" size="sm" asChild className="relative z-10">
+                    <Link href={`/sales/${s.id}`}><ReceiptText /> View receipt</Link>
+                  </Button>
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>

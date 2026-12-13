@@ -7,12 +7,14 @@ import type { CurrentUser, RoleKey } from "@/lib/types";
 /** Reads the signed-in user and their role from the database (validated server-side). */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const supabase = await createClient();
-  const { data: auth } = await supabase.auth.getUser();
-  if (!auth.user) return null;
+  // Verified JWT claims (local signature check); the profile query below is still checked by RLS.
+  const { data: auth } = await supabase.auth.getClaims();
+  const userId = auth?.claims?.sub;
+  if (!userId) return null;
   const { data: profile } = await supabase
     .from("profiles")
     .select("id, email, full_name, is_active, roles(key)")
-    .eq("id", auth.user.id)
+    .eq("id", userId)
     .maybeSingle();
   if (!profile || !profile.is_active) return null;
   const role = (profile.roles as unknown as { key: RoleKey } | null)?.key;

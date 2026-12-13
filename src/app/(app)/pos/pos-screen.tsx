@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, Minus, Plus, Search, ShoppingCart, Tag, Trash2, UserRound, X } from "lucide-react";
+import { Ban, Boxes, Check, Minus, Plus, Search, ShoppingCart, Tag, Trash2, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,10 +22,12 @@ import {
 import { LEVEL_LABELS, type AppSettings } from "@/lib/types";
 import { PaymentDialog } from "./payment-dialog";
 import { DiscountDialog } from "./discount-dialog";
+import { StockDialog, type StockTarget } from "@/components/app/stock-dialog";
 
 export interface PosProduct extends CartProduct {
   image_url: string | null;
   category_id: string | null;
+  min_stock: number;
 }
 
 interface Props {
@@ -53,6 +55,8 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
   const [discountOpen, setDiscountOpen] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
   const [cartOpen, setCartOpen] = useState(false); // phones only
+  const [stockMode, setStockMode] = useState(false);
+  const [stockTarget, setStockTarget] = useState<StockTarget | null>(null);
 
   const grades = settings.school.grades;
   const level: SchoolLevel | null = grades.find((g) => g.grade === student.grade)?.level ?? null;
@@ -88,6 +92,10 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
   blockers.push(...stockIssues);
 
   function add(p: PosProduct) {
+    if (stockMode) {
+      setStockTarget({ id: p.id, name: p.name, stock: p.stock, track_inventory: p.track_inventory });
+      return;
+    }
     if (level && !isEligible(p, level)) {
       toast.error(`${p.name} is for ${p.eligible_levels.map((l) => LEVEL_LABELS[l]).join(", ")} only`);
       return;
@@ -163,11 +171,27 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
                 </button>
               )}
             </div>
+            {isAdmin && (
+              <Button
+                variant={stockMode ? "default" : "outline"}
+                className="h-12 rounded-xl px-4"
+                onClick={() => setStockMode((m) => !m)}
+                aria-pressed={stockMode}
+              >
+                {stockMode ? <Check className="size-5" /> : <Boxes className="size-5" />}
+                <span className="hidden sm:inline">{stockMode ? "Done" : "Edit stock"}</span>
+              </Button>
+            )}
             <div className="hidden text-right text-xs text-muted-foreground lg:block">
               <p>Cashier</p>
               <p className="font-medium text-foreground">{cashierName}</p>
             </div>
           </div>
+          {stockMode && (
+            <div className="flex items-center gap-2 rounded-xl bg-primary/10 px-4 py-3 text-sm font-medium text-primary">
+              <Boxes className="size-4" /> Tap any product to set how many you have. Tap Done when finished.
+            </div>
+          )}
           <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
             <CategoryChip active={category === "all"} onClick={() => setCategory("all")} color="#64748b">
               All
@@ -190,8 +214,9 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
               {filtered.map((p) => {
                 const cat = categories.find((c) => c.id === p.category_id);
-                const blocked = level !== null && !isEligible(p, level);
-                const out = p.track_inventory && !allowNegative && p.stock <= 0;
+                const blocked = !stockMode && level !== null && !isEligible(p, level);
+                const out = !stockMode && p.track_inventory && !allowNegative && p.stock <= 0;
+                const low = p.track_inventory && p.stock > 0 && p.stock <= Math.max(3, p.min_stock);
                 const inCart = freshLines.find((l) => l.product.id === p.id)?.quantity ?? 0;
                 return (
                   <button
@@ -203,6 +228,7 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
                       "active:scale-[0.98] enabled:hover:border-primary/60 enabled:hover:shadow-md",
                       "disabled:cursor-not-allowed disabled:opacity-45",
                       inCart > 0 && "border-primary ring-2 ring-primary/30",
+                      stockMode && "border-dashed border-primary/60",
                     )}
                   >
                     <div
@@ -215,6 +241,21 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
                       ) : (
                         <span className="text-3xl font-semibold" style={{ color: cat?.color ?? "#0f766e" }}>
                           {p.name.slice(0, 1)}
+                        </span>
+                      )}
+                      {p.track_inventory && (
+                        <span
+                          className={cn(
+                            "absolute bottom-2 right-2 rounded-full px-2.5 py-1 text-xs font-semibold shadow-sm",
+                            p.stock <= 0 ? "bg-destructive text-white" : low ? "bg-amber-500 text-white" : "bg-background/90 text-foreground",
+                          )}
+                        >
+                          {p.stock <= 0 ? "Sold out" : `${p.stock} left`}
+                        </span>
+                      )}
+                      {stockMode && !p.track_inventory && (
+                        <span className="absolute bottom-2 right-2 rounded-full bg-background/90 px-2.5 py-1 text-xs font-medium text-muted-foreground shadow-sm">
+                          No count
                         </span>
                       )}
                       {inCart > 0 && (
@@ -237,11 +278,6 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
                       <p className="line-clamp-2 text-sm font-medium leading-snug">{p.name}</p>
                       <div className="mt-auto flex items-end justify-between gap-2">
                         <span className="tabular text-base font-semibold text-primary">{formatBHD(p.price_fils)}</span>
-                        {p.track_inventory && (
-                          <span className={cn("text-xs", p.stock <= 0 ? "text-destructive" : "text-muted-foreground")}>
-                            {p.stock <= 0 ? "Out" : `${p.stock} left`}
-                          </span>
-                        )}
                       </div>
                     </div>
                   </button>
@@ -291,6 +327,11 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
         }}
         onPriceChanged={() => router.refresh()}
       />
+      <StockDialog
+        product={stockTarget}
+        onClose={() => setStockTarget(null)}
+        onSaved={() => router.refresh()}
+      />
       <DiscountDialog
         open={discountOpen}
         onOpenChange={setDiscountOpen}
@@ -321,11 +362,12 @@ function CategoryChip({ active, onClick, color, children }: { active: boolean; o
     <button
       onClick={onClick}
       className={cn(
-        "flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition",
-        active ? "border-transparent bg-foreground text-background" : "bg-card hover:bg-muted",
+        "flex h-12 shrink-0 items-center gap-2 rounded-xl border-2 px-5 text-sm font-semibold transition active:scale-[0.97]",
+        active ? "text-white shadow-md" : "bg-card hover:bg-muted",
       )}
+      style={active ? { backgroundColor: color, borderColor: color } : { borderColor: `${color}55` }}
     >
-      <span className="size-2.5 rounded-full" style={{ backgroundColor: color }} />
+      {!active && <span className="size-2.5 rounded-full" style={{ backgroundColor: color }} />}
       {children}
     </button>
   );

@@ -26,7 +26,7 @@ export async function createStaff(input: z.input<typeof createSchema>): Promise<
       app_metadata: { role: d.role },
     });
     if (error) return { ok: false, error: /already/i.test(error.message) ? "An account with that email already exists." : error.message };
-    revalidatePath("/staff");
+    revalidatePath("/settings/staff");
     return ok(undefined);
   } catch (e) {
     return fail(e);
@@ -59,7 +59,7 @@ export async function updateStaff(id: string, patch: { fullName?: string; role?:
       // Also block or unblock sign-in at the auth level.
       await createAdminClient().auth.admin.updateUserById(id, { ban_duration: p.isActive ? "none" : "876000h" });
     }
-    revalidatePath("/staff");
+    revalidatePath("/settings/staff");
     return ok(undefined);
   } catch (e) {
     return fail(e);

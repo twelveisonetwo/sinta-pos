@@ -297,3 +297,52 @@ export async function adjustStock(input: AdjustInput): Promise<ActionResult<{ qu
     return fail(e);
   }
 }
+
+const stockCountSchema = z.object({
+  product_id: z.string().uuid(),
+  count: z.coerce.number().int().min(0, "Stock can't be below 0").max(1_000_000),
+});
+
+/**
+ * Sets the on-hand count for a product (a stock correction), turning on stock
+ * counting first if the product was a service. Used by the cashier and products screens.
+ */
+export async function setStockCount(input: z.input<typeof stockCountSchema>): Promise<ActionResult<{ quantity: number }>> {
+  try {
+    await assertAdmin();
+    const d = stockCountSchema.parse(input);
+    const supabase = await createClient();
+    const { data: product, error: e1 } = await supabase.from("products").select("track_inventory").eq("id", d.product_id).maybeSingle();
+    if (e1) return fail(e1);
+    if (!product) return { ok: false, error: "Product not found." };
+    if (!product.track_inventory) {
+      const { error } = await supabase.from("products").update({ track_inventory: true }).eq("id", d.product_id);
+      if (error) return fail(error);
+    }
+    const { data, error } = await supabase.rpc("adjust_inventory", {
+      p_product_id: d.product_id, p_type: "correction", p_quantity: d.count, p_reason: "Stock count updated",
+    });
+    if (error) return fail(error);
+    revalidatePath("/products", "layout");
+    revalidatePath("/pos");
+    after(runSheetSyncSafely);
+    return ok({ quantity: data as number });
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/** Turns stock counting off (the item becomes an unlimited service). */
+export async function stopCountingStock(productId: string): Promise<ActionResult> {
+  try {
+    await assertAdmin();
+    const id = z.string().uuid().parse(productId);
+    const supabase = await createClient();
+    const { error } = await supabase.from("products").update({ track_inventory: false }).eq("id", id);
+    if (error) return fail(error);
+    refresh();
+    return ok(undefined);
+  } catch (e) {
+    return fail(e);
+  }
+}

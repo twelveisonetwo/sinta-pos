@@ -25,11 +25,13 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const { data } = await supabase.auth.getUser();
+  // getClaims verifies the JWT locally (no round trip to Supabase Auth) and refreshes it when expired.
+  const { data } = await supabase.auth.getClaims();
+  const signedIn = Boolean(data?.claims?.sub);
   const path = request.nextUrl.pathname;
   const isPublic = path === "/login" || path.startsWith("/auth") || path.startsWith("/api/sync/cron");
 
-  if (!data.user && !isPublic) {
+  if (!signedIn && !isPublic) {
     const to = request.nextUrl.clone();
     to.pathname = "/login";
     to.search = path === "/" ? "" : `?next=${encodeURIComponent(path)}`;
