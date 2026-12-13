@@ -1,0 +1,498 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Ban, Minus, Plus, Search, ShoppingCart, Tag, Trash2, UserRound, X } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
+import { formatBHD } from "@/lib/money";
+import {
+  addToCart, calculateTotals, isEligible, lineTotal, removeFromCart, setQuantity, stockProblem,
+  type CartLine, type CartProduct, type SchoolLevel,
+} from "@/lib/cart";
+import { LEVEL_LABELS, type AppSettings } from "@/lib/types";
+import { PaymentDialog } from "./payment-dialog";
+import { DiscountDialog } from "./discount-dialog";
+
+export interface PosProduct extends CartProduct {
+  image_url: string | null;
+  category_id: string | null;
+}
+
+interface Props {
+  products: PosProduct[];
+  categories: { id: string; name: string; color: string }[];
+  settings: AppSettings;
+  isAdmin: boolean;
+  cashierName: string;
+}
+
+export interface StudentInfo {
+  name: string;
+  grade: string;
+  section: string;
+}
+
+export function PosScreen({ products, categories, settings, isAdmin, cashierName }: Props) {
+  const router = useRouter();
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<string>("all");
+  const [lines, setLines] = useState<CartLine[]>([]);
+  const [discount, setDiscount] = useState(0);
+  const [student, setStudent] = useState<StudentInfo>({ name: "", grade: "", section: "" });
+  const [paying, setPaying] = useState(false);
+  const [discountOpen, setDiscountOpen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false); // phones only
+
+  const grades = settings.school.grades;
+  const level: SchoolLevel | null = grades.find((g) => g.grade === student.grade)?.level ?? null;
+  const requireStudent = settings.school.require_student_info;
+  const allowNegative = settings.inventory.allow_negative_stock;
+  const canDiscount = isAdmin || settings.pos.allow_cashier_discount;
+
+  // Keep cart products fresh after a refresh (prices / stock).
+  const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const freshLines = useMemo(
+    () => lines.filter((l) => byId.has(l.product.id)).map((l) => ({ ...l, product: byId.get(l.product.id)! })),
+    [lines, byId],
+  );
+  const totals = calculateTotals(freshLines, discount, settings.tax);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return products.filter(
+      (p) =>
+        (category === "all" || p.category_id === category) &&
+        (!q || p.name.toLowerCase().includes(q) || (p.sku ?? "").toLowerCase().includes(q)),
+    );
+  }, [products, query, category]);
+
+  const ineligibleLines = level ? freshLines.filter((l) => !isEligible(l.product, level)) : [];
+  const stockIssues = freshLines.map((l) => stockProblem(l, allowNegative)).filter(Boolean) as string[];
+  const studentMissing = requireStudent && (!student.name.trim() || !student.grade || !student.section.trim());
+
+  const blockers: string[] = [];
+  if (freshLines.length === 0) blockers.push("Add items to the cart");
+  if (studentMissing) blockers.push("Enter the student's name, grade and section");
+  if (ineligibleLines.length) blockers.push(`Not for ${LEVEL_LABELS[level!].toLowerCase()}: ${ineligibleLines.map((l) => l.product.name).join(", ")}`);
+  blockers.push(...stockIssues);
+
+  function add(p: PosProduct) {
+    if (level && !isEligible(p, level)) {
+      toast.error(`${p.name} is for ${p.eligible_levels.map((l) => LEVEL_LABELS[l]).join(", ")} only`);
+      return;
+    }
+    const inCart = freshLines.find((l) => l.product.id === p.id)?.quantity ?? 0;
+    if (p.track_inventory && !allowNegative && inCart + 1 > p.stock) {
+      toast.error(p.stock <= 0 ? `${p.name} is out of stock` : `Only ${p.stock} ${p.name} left`);
+      return;
+    }
+    setLines((ls) => addToCart(ls, p));
+  }
+
+  function resetSale() {
+    setLines([]);
+    setDiscount(0);
+    setStudent({ name: "", grade: "", section: "" });
+  }
+
+  const cartPanel = (
+    <CartPanel
+      lines={freshLines}
+      totals={totals}
+      taxLabel={settings.tax.label}
+      taxInclusive={settings.tax.inclusive}
+      student={student}
+      setStudent={setStudent}
+      grades={grades}
+      level={level}
+      requireStudent={requireStudent}
+      canDiscount={canDiscount}
+      blockers={blockers}
+      onQty={(id, q) => {
+        const p = byId.get(id);
+        if (p && p.track_inventory && !allowNegative && q > p.stock) {
+          toast.error(`Only ${Math.max(0, p.stock)} ${p.name} left`);
+          q = Math.max(1, p.stock);
+        }
+        setLines((ls) => setQuantity(ls, id, q));
+      }}
+      onRemove={(id) => setLines((ls) => removeFromCart(ls, id))}
+      onClear={() => setConfirmClear(true)}
+      onDiscount={() => setDiscountOpen(true)}
+      onCharge={() => {
+        setCartOpen(false);
+        setPaying(true);
+      }}
+      ineligibleIds={new Set(ineligibleLines.map((l) => l.product.id))}
+    />
+  );
+
+  return (
+    <div className="flex h-dvh min-h-0 flex-1 flex-col md:flex-row">
+      {/* Product area */}
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <div className="space-y-3 border-b bg-background p-3 md:p-4">
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search by name or SKU"
+                className="h-12 rounded-xl pl-10 text-base"
+                aria-label="Search products"
+              />
+              {query && (
+                <button
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-muted-foreground hover:bg-muted"
+                  onClick={() => setQuery("")}
+                  aria-label="Clear search"
+                >
+                  <X className="size-4" />
+                </button>
+              )}
+            </div>
+            <div className="hidden text-right text-xs text-muted-foreground lg:block">
+              <p>Cashier</p>
+              <p className="font-medium text-foreground">{cashierName}</p>
+            </div>
+          </div>
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+            <CategoryChip active={category === "all"} onClick={() => setCategory("all")} color="#64748b">
+              All
+            </CategoryChip>
+            {categories.map((c) => (
+              <CategoryChip key={c.id} active={category === c.id} onClick={() => setCategory(c.id)} color={c.color}>
+                {c.name}
+              </CategoryChip>
+            ))}
+          </div>
+        </div>
+
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 pb-28 md:p-4 md:pb-4">
+          {filtered.length === 0 ? (
+            <div className="flex h-full flex-col items-center justify-center gap-2 py-16 text-muted-foreground">
+              <Search className="size-8" />
+              <p>No products match.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+              {filtered.map((p) => {
+                const cat = categories.find((c) => c.id === p.category_id);
+                const blocked = level !== null && !isEligible(p, level);
+                const out = p.track_inventory && !allowNegative && p.stock <= 0;
+                const inCart = freshLines.find((l) => l.product.id === p.id)?.quantity ?? 0;
+                return (
+                  <button
+                    key={p.id}
+                    onClick={() => add(p)}
+                    disabled={blocked || out}
+                    className={cn(
+                      "group relative flex flex-col overflow-hidden rounded-xl border bg-card text-left shadow-sm transition",
+                      "active:scale-[0.98] enabled:hover:border-primary/60 enabled:hover:shadow-md",
+                      "disabled:cursor-not-allowed disabled:opacity-45",
+                      inCart > 0 && "border-primary ring-2 ring-primary/30",
+                    )}
+                  >
+                    <div
+                      className="relative flex aspect-[4/3] items-center justify-center overflow-hidden"
+                      style={{ backgroundColor: `${cat?.color ?? "#0f766e"}1f` }}
+                    >
+                      {p.image_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={p.image_url} alt="" className="size-full object-cover" loading="lazy" />
+                      ) : (
+                        <span className="text-3xl font-semibold" style={{ color: cat?.color ?? "#0f766e" }}>
+                          {p.name.slice(0, 1)}
+                        </span>
+                      )}
+                      {inCart > 0 && (
+                        <span className="absolute right-2 top-2 flex size-7 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground shadow">
+                          {inCart}
+                        </span>
+                      )}
+                      {p.eligible_levels.length < 3 && (
+                        <Badge className="absolute left-2 top-2 bg-amber-500 text-white hover:bg-amber-500">
+                          {p.eligible_levels.map((l) => (l === "elementary" ? "Elem" : l === "middle" ? "Middle" : "High")).join(" + ")} only
+                        </Badge>
+                      )}
+                      {blocked && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-background/60">
+                          <Ban className="size-8 text-destructive" />
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex flex-1 flex-col gap-1 p-3">
+                      <p className="line-clamp-2 text-sm font-medium leading-snug">{p.name}</p>
+                      <div className="mt-auto flex items-end justify-between gap-2">
+                        <span className="tabular text-base font-semibold text-primary">{formatBHD(p.price_fils)}</span>
+                        {p.track_inventory && (
+                          <span className={cn("text-xs", p.stock <= 0 ? "text-destructive" : "text-muted-foreground")}>
+                            {p.stock <= 0 ? "Out" : `${p.stock} left`}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Cart: side panel on iPad / laptop */}
+      <aside className="hidden h-dvh w-[340px] shrink-0 flex-col border-l bg-card md:flex lg:w-[380px] xl:w-[420px]">
+        {cartPanel}
+      </aside>
+
+      {/* Phones: bottom bar + sheet */}
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 p-3 backdrop-blur md:hidden">
+        <Button className="h-14 w-full justify-between text-base" onClick={() => setCartOpen(true)}>
+          <span className="flex items-center gap-2">
+            <ShoppingCart className="size-5" /> {totals.itemCount} items
+          </span>
+          <span className="tabular">{formatBHD(totals.total)}</span>
+        </Button>
+      </div>
+      <Sheet open={cartOpen} onOpenChange={setCartOpen}>
+        <SheetContent side="bottom" className="flex h-[92dvh] flex-col p-0">
+          <SheetHeader className="sr-only">
+            <SheetTitle>Cart</SheetTitle>
+          </SheetHeader>
+          {cartPanel}
+        </SheetContent>
+      </Sheet>
+
+      <PaymentDialog
+        open={paying}
+        onOpenChange={setPaying}
+        lines={freshLines}
+        totals={totals}
+        student={student}
+        level={level}
+        quickCash={settings.pos.quick_cash_fils}
+        receiptSettings={settings}
+        cashierName={cashierName}
+        onCompleted={() => {
+          resetSale();
+          router.refresh();
+        }}
+        onPriceChanged={() => router.refresh()}
+      />
+      <DiscountDialog
+        open={discountOpen}
+        onOpenChange={setDiscountOpen}
+        subtotal={totals.subtotal}
+        value={discount}
+        onApply={setDiscount}
+      />
+      <AlertDialog open={confirmClear} onOpenChange={setConfirmClear}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clear this sale?</AlertDialogTitle>
+            <AlertDialogDescription>All items, the discount and the student details will be removed.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep</AlertDialogCancel>
+            <AlertDialogAction onClick={resetSale} className="bg-destructive text-white hover:bg-destructive/90">
+              Clear
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
+
+function CategoryChip({ active, onClick, color, children }: { active: boolean; onClick: () => void; color: string; children: React.ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className={cn(
+        "flex h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-medium transition",
+        active ? "border-transparent bg-foreground text-background" : "bg-card hover:bg-muted",
+      )}
+    >
+      <span className="size-2.5 rounded-full" style={{ backgroundColor: color }} />
+      {children}
+    </button>
+  );
+}
+
+function CartPanel(props: {
+  lines: CartLine[];
+  totals: ReturnType<typeof calculateTotals>;
+  taxLabel: string;
+  taxInclusive: boolean;
+  student: StudentInfo;
+  setStudent: (s: StudentInfo) => void;
+  grades: AppSettings["school"]["grades"];
+  level: SchoolLevel | null;
+  requireStudent: boolean;
+  canDiscount: boolean;
+  blockers: string[];
+  ineligibleIds: Set<string>;
+  onQty: (id: string, q: number) => void;
+  onRemove: (id: string) => void;
+  onClear: () => void;
+  onDiscount: () => void;
+  onCharge: () => void;
+}) {
+  const { lines, totals, student, setStudent, grades, level } = props;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Student */}
+      <div className="space-y-2 border-b p-4">
+        <div className="flex items-center justify-between">
+          <p className="flex items-center gap-2 text-sm font-semibold">
+            <UserRound className="size-4" /> Student {props.requireStudent && <span className="text-destructive">*</span>}
+          </p>
+          {level && <Badge variant="secondary">{LEVEL_LABELS[level]}</Badge>}
+        </div>
+        <Input
+          placeholder="Student name"
+          value={student.name}
+          onChange={(e) => setStudent({ ...student, name: e.target.value })}
+          className="h-11"
+          aria-label="Student name"
+          maxLength={120}
+        />
+        <div className="grid grid-cols-2 gap-2">
+          <Select value={student.grade} onValueChange={(v) => setStudent({ ...student, grade: v })}>
+            <SelectTrigger className="h-11 w-full" aria-label="Grade">
+              <SelectValue placeholder="Grade" />
+            </SelectTrigger>
+            <SelectContent>
+              {grades.map((g) => (
+                <SelectItem key={g.grade} value={g.grade} className="py-2.5">
+                  {g.grade}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Input
+            placeholder="Section"
+            value={student.section}
+            onChange={(e) => setStudent({ ...student, section: e.target.value })}
+            className="h-11"
+            aria-label="Section"
+            maxLength={40}
+          />
+        </div>
+      </div>
+
+      {/* Lines */}
+      <div className="flex items-center justify-between px-4 pb-1 pt-3">
+        <p className="text-sm font-semibold">Cart · {totals.itemCount} items</p>
+        {lines.length > 0 && (
+          <Button variant="ghost" size="sm" onClick={props.onClear} className="text-destructive hover:text-destructive">
+            <Trash2 /> Clear
+          </Button>
+        )}
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-2">
+        {lines.length === 0 ? (
+          <div className="flex h-full min-h-32 flex-col items-center justify-center gap-2 text-sm text-muted-foreground">
+            <ShoppingCart className="size-8" />
+            Tap a product to add it
+          </div>
+        ) : (
+          <ul className="divide-y">
+            {lines.map((l) => (
+              <li key={l.product.id} className={cn("px-2 py-3", props.ineligibleIds.has(l.product.id) && "bg-destructive/5")}>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium">{l.product.name}</p>
+                    <p className="tabular text-xs text-muted-foreground">{formatBHD(l.product.price_fils)} each</p>
+                    {props.ineligibleIds.has(l.product.id) && (
+                      <p className="text-xs text-destructive">Not available for {LEVEL_LABELS[level!].toLowerCase()}</p>
+                    )}
+                  </div>
+                  <p className="tabular text-sm font-semibold">{formatBHD(lineTotal(l))}</p>
+                </div>
+                <div className="mt-2 flex items-center justify-between">
+                  <div className="flex items-center gap-1">
+                    <Button variant="outline" size="icon" className="size-10" onClick={() => props.onQty(l.product.id, l.quantity - 1)} aria-label="Decrease quantity">
+                      <Minus />
+                    </Button>
+                    <Input
+                      value={l.quantity}
+                      inputMode="numeric"
+                      onChange={(e) => {
+                        const n = parseInt(e.target.value.replace(/\D/g, ""), 10);
+                        if (!Number.isNaN(n) && n > 0) props.onQty(l.product.id, n);
+                      }}
+                      className="tabular h-10 w-14 text-center"
+                      aria-label={`Quantity of ${l.product.name}`}
+                    />
+                    <Button variant="outline" size="icon" className="size-10" onClick={() => props.onQty(l.product.id, l.quantity + 1)} aria-label="Increase quantity">
+                      <Plus />
+                    </Button>
+                  </div>
+                  <Button variant="ghost" size="icon" className="size-10 text-muted-foreground hover:text-destructive" onClick={() => props.onRemove(l.product.id)} aria-label={`Remove ${l.product.name}`}>
+                    <Trash2 />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Totals */}
+      <div className="space-y-3 border-t bg-muted/30 p-4">
+        <dl className="space-y-1.5 text-sm">
+          <div className="flex justify-between">
+            <dt className="text-muted-foreground">Subtotal</dt>
+            <dd className="tabular">{formatBHD(totals.subtotal)}</dd>
+          </div>
+          <div className="flex items-center justify-between">
+            <dt className="text-muted-foreground">Discount</dt>
+            <dd className="flex items-center gap-2">
+              {props.canDiscount && lines.length > 0 && (
+                <button onClick={props.onDiscount} className="flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+                  <Tag className="size-3" /> {totals.discount ? "Change" : "Add"}
+                </button>
+              )}
+              <span className="tabular">{totals.discount ? `-${formatBHD(totals.discount)}` : formatBHD(0)}</span>
+            </dd>
+          </div>
+          {totals.tax > 0 && (
+            <div className="flex justify-between">
+              <dt className="text-muted-foreground">
+                {props.taxLabel} {props.taxInclusive ? "(included)" : ""}
+              </dt>
+              <dd className="tabular">{formatBHD(totals.tax)}</dd>
+            </div>
+          )}
+          <div className="flex items-baseline justify-between pt-2 text-lg font-semibold">
+            <dt>Total</dt>
+            <dd className="tabular text-2xl text-primary">{formatBHD(totals.total)}</dd>
+          </div>
+        </dl>
+        {props.blockers.length > 0 && lines.length > 0 && (
+          <ul className="space-y-0.5 text-xs text-destructive">
+            {props.blockers.map((b) => (
+              <li key={b}>• {b}</li>
+            ))}
+          </ul>
+        )}
+        <Button className="h-14 w-full text-lg font-semibold" disabled={props.blockers.length > 0} onClick={props.onCharge}>
+          Charge {formatBHD(totals.total)}
+        </Button>
+      </div>
+    </div>
+  );
+}
