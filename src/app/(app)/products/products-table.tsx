@@ -161,11 +161,10 @@ export function ProductsTable({ products, categories }: { products: ProductRow[]
               key={c.id}
               onClick={() => setCat(c.id)}
               className={cn(
-                "flex h-12 shrink-0 items-center gap-2 rounded-xl border-2 px-5 text-sm font-semibold transition active:scale-[0.97]",
-                active ? "text-white shadow-md" : "bg-card hover:bg-muted",
+                "flex h-11 shrink-0 items-center gap-2 rounded-md border px-5 text-sm font-medium tracking-wide transition active:scale-[0.97]",
+                active ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:border-primary/40",
               )}
-              style={active ? { backgroundColor: c.color, borderColor: c.color } : { borderColor: `${c.color}55` }}
-            >
+              >
               {!active && <span className="size-2.5 rounded-full" style={{ backgroundColor: c.color }} />}
               {c.name}
             </button>
@@ -174,7 +173,7 @@ export function ProductsTable({ products, categories }: { products: ProductRow[]
       </div>
 
       {filtered.length === 0 ? (
-        <div className="rounded-xl border border-dashed py-16 text-center text-muted-foreground">No products found.</div>
+        <div className="rounded-lg border border-dashed py-16 text-center text-muted-foreground">No products found.</div>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5">
           {filtered.map((p) => {
@@ -185,7 +184,7 @@ export function ProductsTable({ products, categories }: { products: ProductRow[]
               <div
                 key={p.id}
                 className={cn(
-                  "group relative flex flex-col overflow-hidden rounded-xl border bg-card shadow-sm transition hover:border-primary/60 hover:shadow-md",
+                  "group relative flex flex-col overflow-hidden rounded-lg border bg-card transition hover:border-gold",
                   p.status !== "active" && "opacity-60",
                 )}
               >
@@ -198,7 +197,7 @@ export function ProductsTable({ products, categories }: { products: ProductRow[]
                       <span className="text-4xl font-semibold" style={{ color }}>{p.name.slice(0, 1)}</span>
                     )}
                     {p.eligible_levels.length < 3 && (
-                      <Badge className="absolute left-2 top-2 bg-amber-500 text-white hover:bg-amber-500">{levelText(p.eligible_levels)}</Badge>
+                      <Badge className="absolute left-2 top-2 rounded-sm bg-gold text-gold-foreground hover:bg-gold">{levelText(p.eligible_levels)}</Badge>
                     )}
                     {p.status !== "active" && (
                       <span className={cn("absolute right-2 top-2 rounded-full px-2.5 py-1 text-xs font-medium capitalize", STATUS_STYLE[p.status])}>{p.status}</span>
@@ -240,7 +239,7 @@ export function ProductsTable({ products, categories }: { products: ProductRow[]
           })}
           <button
             onClick={() => setCreating(true)}
-            className="flex min-h-48 flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed text-sm font-medium text-muted-foreground transition hover:border-primary hover:text-primary"
+            className="flex min-h-48 flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed text-sm font-medium text-muted-foreground transition hover:border-primary hover:text-primary"
           >
             <Plus className="size-8" /> Add product
           </button>

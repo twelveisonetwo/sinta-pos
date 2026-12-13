@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, Menu, Store } from "lucide-react";
+import { LogOut, Menu } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS } from "./nav";
@@ -24,11 +24,11 @@ function NavLinks({ user, compact, onNavigate }: { user: CurrentUser; compact: b
             href={item.href}
             onClick={onNavigate}
             className={cn(
-              "flex h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+              "flex h-11 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors",
               compact && "justify-center px-0",
               active
-                ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-sm"
-                : "text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                ? "bg-sidebar-primary text-sidebar-primary-foreground"
+                : "text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
             )}
           >
             <item.icon className="size-5 shrink-0" />
@@ -52,19 +52,19 @@ function NavLinks({ user, compact, onNavigate }: { user: CurrentUser; compact: b
 function UserBlock({ user, compact }: { user: CurrentUser; compact: boolean }) {
   const initials = user.fullName.split(/\s+/).map((s) => s[0]).join("").slice(0, 2).toUpperCase();
   return (
-    <div className={cn("flex items-center gap-2 border-t pt-3", compact ? "flex-col" : "")}>
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-semibold text-accent-foreground">
+    <div className={cn("flex items-center gap-2 border-t border-sidebar-border pt-3 text-sidebar-foreground", compact ? "flex-col" : "")}>
+      <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sidebar-primary text-xs font-semibold text-sidebar-primary-foreground">
         {initials}
       </div>
       {!compact && (
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{user.fullName}</p>
-          <p className="text-xs capitalize text-muted-foreground">{user.role}</p>
+          <p className="text-xs capitalize text-sidebar-foreground/60">{user.role}</p>
         </div>
       )}
       <ThemeToggle />
       <form action={signOut}>
-        <Button variant="ghost" size="icon" type="submit" aria-label="Sign out">
+        <Button variant="ghost" size="icon" type="submit" aria-label="Sign out" className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
           <LogOut className="size-5" />
         </Button>
       </form>
@@ -75,10 +75,14 @@ function UserBlock({ user, compact }: { user: CurrentUser; compact: boolean }) {
 function Brand({ compact }: { compact: boolean }) {
   return (
     <div className={cn("mb-6 flex items-center gap-2 px-1", compact && "justify-center")}>
-      <div className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-        <Store className="size-5" />
-      </div>
-      {!compact && <span className="text-lg font-semibold tracking-tight">School POS</span>}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/logo.png" alt="" className="size-10 shrink-0 rounded-full ring-1 ring-sidebar-primary/40" />
+      {!compact && (
+        <div className="leading-tight">
+          <span className="font-display block text-xl">School POS</span>
+          <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-sidebar-primary">Cashier &amp; Stock</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -111,7 +115,7 @@ export function MobileNav({ user }: { user: CurrentUser }) {
             <Menu className="size-5" />
           </Button>
         </SheetTrigger>
-        <SheetContent side="left" className="flex w-72 flex-col p-4">
+        <SheetContent side="left" className="flex w-72 flex-col bg-sidebar p-4 text-sidebar-foreground">
           <SheetHeader className="p-0">
             <SheetTitle className="sr-only">Menu</SheetTitle>
           </SheetHeader>
@@ -120,7 +124,7 @@ export function MobileNav({ user }: { user: CurrentUser }) {
           <UserBlock user={user} compact={false} />
         </SheetContent>
       </Sheet>
-      <span className="font-semibold">School POS</span>
+      <span className="font-display text-lg">School POS</span>
     </header>
   );
 }
