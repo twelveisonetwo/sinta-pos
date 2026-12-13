@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, Boxes, Check, MonitorSmartphone, Minus, Plus, Search, ShoppingCart, Tag, Trash2, UserRound, X } from "lucide-react";
+import { Ban, Boxes, Check, Hand, MonitorSmartphone, Minus, Plus, Search, ShoppingCart, Tag, Trash2, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,7 @@ import { LEVEL_LABELS, type AppSettings } from "@/lib/types";
 import { PaymentDialog } from "./payment-dialog";
 import { DiscountDialog } from "./discount-dialog";
 import { StockDialog, type StockTarget } from "@/components/app/stock-dialog";
-import { useCustomerDisplayBroadcast, type DisplayState } from "@/lib/customer-display";
+import { useCustomerDisplayBroadcast, type CustomerPick, type DisplayState } from "@/lib/customer-display";
 
 export interface PosProduct extends CartProduct {
   image_url: string | null;
@@ -98,13 +98,33 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
     if (freshLines.length > 0) {
       return {
         status: "cart",
-        lines: freshLines.map((l) => ({ name: l.product.name, quantity: l.quantity, lineTotal: lineTotal(l) })),
+        lines: freshLines.map((l) => ({ productId: l.product.id, name: l.product.name, quantity: l.quantity, lineTotal: lineTotal(l) })),
         subtotal: totals.subtotal, discount: totals.discount, total: totals.total, studentName: student.name.trim(),
       };
     }
     return lastPaid ?? { status: "idle" };
   }, [freshLines, totals.subtotal, totals.discount, totals.total, student.name, lastPaid]);
-  useCustomerDisplayBroadcast(userId, displayState);
+  // What the customer tapped on their screen: productId -> how many taps.
+  // Only the cashier can turn a pick into a cart line.
+  const [picks, setPicks] = useState<Map<string, number>>(new Map());
+  const onPick = useCallback(
+    ({ productId }: CustomerPick) => {
+      if (!byId.has(productId)) return;
+      setPicks((m) => new Map(m).set(productId, (m.get(productId) ?? 0) + 1));
+    },
+    [byId],
+  );
+  useCustomerDisplayBroadcast(userId, displayState, onPick);
+  function dropPick(productId: string, all = false) {
+    setPicks((m) => {
+      const n = m.get(productId) ?? 0;
+      if (n === 0) return m;
+      const next = new Map(m);
+      if (all || n <= 1) next.delete(productId);
+      else next.set(productId, n - 1);
+      return next;
+    });
+  }
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -140,6 +160,7 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
       return;
     }
     setLines((ls) => addToCart(ls, p));
+    dropPick(p.id);
   }
 
   function resetSale() {
@@ -148,6 +169,7 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
       router.replace("/pos");
     }
     setLines([]);
+    setPicks(new Map());
     setDiscount(0);
     setStudent({ name: "", grade: "", section: "" });
   }
@@ -236,6 +258,30 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
               <button className="text-muted-foreground hover:text-foreground" onClick={() => { setPaying4(null); router.replace("/pos"); }}>Not now</button>
             </div>
           )}
+          {picks.size > 0 && !stockMode && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gold bg-gold/15 px-3 py-2.5 text-sm">
+              <span className="flex items-center gap-1.5 font-medium">
+                <Hand className="size-4 animate-pulse text-gold" /> Customer picked:
+              </span>
+              {[...picks].map(([id, n]) => {
+                const p = byId.get(id);
+                if (!p) return null;
+                return (
+                  <span key={id} className="flex items-center overflow-hidden rounded-md border border-gold/70 bg-background">
+                    <button className="px-3 py-1.5 font-medium hover:bg-gold/20" onClick={() => add(p)} title="Add to the cart">
+                      <Plus className="mr-1 inline size-3.5" />
+                      {p.name}
+                      {n > 1 && <span className="ml-1 text-muted-foreground">×{n}</span>}
+                    </button>
+                    <button className="border-l border-gold/50 px-2 py-1.5 text-muted-foreground hover:text-foreground" onClick={() => dropPick(id, true)} aria-label={`Dismiss ${p.name}`}>
+                      <X className="size-3.5" />
+                    </button>
+                  </span>
+                );
+              })}
+              <button className="ml-auto text-xs text-muted-foreground hover:text-foreground" onClick={() => setPicks(new Map())}>Clear</button>
+            </div>
+          )}
           {stockMode && (
             <div className="flex items-center gap-2 rounded-lg bg-primary/10 px-4 py-3 text-sm font-medium text-primary">
               <Boxes className="size-4" /> Tap any product to set how many you have. Tap Done when finished.
@@ -267,6 +313,7 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
                 const out = !stockMode && p.track_inventory && !allowNegative && p.stock <= 0;
                 const low = p.track_inventory && p.stock > 0 && p.stock <= Math.max(3, p.min_stock);
                 const inCart = freshLines.find((l) => l.product.id === p.id)?.quantity ?? 0;
+                const picked = !stockMode && (picks.get(p.id) ?? 0) > 0;
                 return (
                   <button
                     key={p.id}
@@ -277,6 +324,7 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
                       "active:scale-[0.98] enabled:hover:border-gold",
                       "disabled:cursor-not-allowed disabled:opacity-45",
                       inCart > 0 && "border-primary ring-2 ring-primary/30",
+                      picked && "border-gold ring-4 ring-gold/60",
                       stockMode && "border-dashed border-primary/60",
                     )}
                   >
@@ -316,6 +364,11 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
                         <Badge className="absolute left-2 top-2 rounded-sm bg-gold text-gold-foreground hover:bg-gold">
                           {p.eligible_levels.map((l) => (l === "elementary" ? "Elem" : l === "middle" ? "Middle" : "High")).join(" + ")} only
                         </Badge>
+                      )}
+                      {picked && (
+                        <span className="absolute bottom-2 left-2 flex items-center gap-1 rounded-full bg-gold px-2.5 py-1 text-xs font-semibold text-gold-foreground shadow">
+                          <Hand className="size-3.5" /> Customer wants
+                        </span>
                       )}
                       {blocked && (
                         <div className="absolute inset-0 flex items-center justify-center bg-background/60">
@@ -372,7 +425,18 @@ export function PosScreen({ products, categories, settings, isAdmin, cashierName
         cashierName={cashierName}
         reservationId={paying4?.id ?? null}
         onCompleted={(r) => {
-          setLastPaid({ status: "paid", total: r.totalFils, received: r.receivedFils, change: r.changeFils });
+          setLastPaid({
+            status: "paid", total: r.totalFils, received: r.receivedFils, change: r.changeFils,
+            // Same numbers the database just confirmed, shown on the customer screen.
+            receipt: {
+              business: settings.business, taxLabel: settings.tax.label, receiptNumber: r.receiptNumber,
+              createdAt: new Date().toISOString(), cashier: cashierName,
+              student: { name: student.name.trim() || null, grade: student.grade || null, section: student.section.trim() || null },
+              items: freshLines.map((l) => ({ name: l.product.name, quantity: l.quantity, unitPrice: l.product.price_fils, lineTotal: lineTotal(l) })),
+              subtotal: totals.subtotal, discount: totals.discount, tax: totals.tax, taxInclusive: settings.tax.inclusive,
+              total: r.totalFils, received: r.receivedFils, change: r.changeFils, status: "completed", refunded: 0,
+            },
+          });
           resetSale();
           router.refresh();
         }}
