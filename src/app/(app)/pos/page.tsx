@@ -12,7 +12,7 @@ export default async function PosPage() {
   const [{ data: products, error }, { data: categories }, settings] = await Promise.all([
     supabase
       .from("products")
-      .select("id, name, sku, price_fils, image_path, category_id, track_inventory, eligible_levels, inventory_levels(quantity)")
+      .select("id, name, sku, price_fils, image_path, category_id, track_inventory, min_stock, eligible_levels, inventory_levels(quantity)")
       .eq("status", "active")
       .order("name"),
     supabase.from("categories").select("id, name, color, sort_order").eq("is_active", true).order("sort_order").order("name"),
@@ -33,6 +33,7 @@ export default async function PosPage() {
       track_inventory: p.track_inventory,
       eligible_levels: p.eligible_levels,
       stock: qty,
+      min_stock: p.min_stock ?? 0,
     };
   });
 

@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { runSheetSyncSafely } from "@/lib/sheets/worker";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth";
 import { MobileNav, Sidebar } from "@/components/app/sidebar";
@@ -15,6 +17,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     }
     redirect("/login");
   }
+  // Safety net: push any queued Google Sheets updates in the background after each page load.
+  after(runSheetSyncSafely);
   return (
     <div className="flex min-h-dvh">
       <Sidebar user={user} />
