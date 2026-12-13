@@ -23,7 +23,7 @@ interface Props {
   receiptSettings: AppSettings;
   cashierName: string;
   reservationId?: string | null;
-  onCompleted: (result: { totalFils: number; changeFils: number; receivedFils: number }) => void;
+  onCompleted: (result: { totalFils: number; changeFils: number; receivedFils: number; receiptNumber: string }) => void;
   onPriceChanged: () => void;
 }
 
@@ -98,7 +98,7 @@ function PaymentBody(props: Props & { onBusy: (b: boolean) => void }) {
       });
       if (res.ok) {
         setResult(res.data);
-        props.onCompleted({ totalFils: res.data.totalFils, changeFils: res.data.changeFils, receivedFils: payment.received }); // cart is cleared only after the database confirmed the sale
+        props.onCompleted({ totalFils: res.data.totalFils, changeFils: res.data.changeFils, receivedFils: payment.received, receiptNumber: res.data.receiptNumber }); // cart is cleared only after the database confirmed the sale
         if (res.data.reservationWarning) toast.error(res.data.reservationWarning, { duration: 10000 });
         if (res.data.duplicate) toast.info("This sale was already saved. Showing the original receipt.");
       } else {
