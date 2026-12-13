@@ -21,6 +21,7 @@ const checkoutSchema = z.object({
   customerGrade: z.string().trim().max(40).optional().nullable(),
   customerSection: z.string().trim().max(40).optional().nullable(),
   notes: z.string().trim().max(500).optional().nullable(),
+  reservationId: z.string().uuid().optional().nullable(),
 });
 
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
@@ -30,6 +31,7 @@ export interface CheckoutResult {
   totalFils: number;
   changeFils: number;
   duplicate: boolean;
+  reservationWarning?: string;
 }
 
 const CHECKOUT_ERRORS: Record<string, string> = {
@@ -62,6 +64,13 @@ export async function completeSale(input: CheckoutInput): Promise<ActionResult<C
       return { ok: false, error: msg, code: error.code };
     }
     const r = result as { sale_id: string; receipt_number: string; total_fils: number; change_fils: number; duplicate: boolean };
+    // Paying for a reservation: link the sale to it (the sale itself is already safe).
+    let reservationWarning: string | undefined;
+    if (data.reservationId) {
+      const { error: rErr } = await supabase.rpc("mark_reservation_paid", { p_id: data.reservationId, p_sale_id: r.sale_id });
+      if (rErr) reservationWarning = `Sale saved, but the reservation was not updated: ${fail(rErr).error}`;
+      revalidatePath("/reservations");
+    }
     // Sale is committed in Supabase. Now mirror it to Google Sheets in the background.
     after(runSheetSyncSafely);
     revalidatePath("/pos");
@@ -71,6 +80,7 @@ export async function completeSale(input: CheckoutInput): Promise<ActionResult<C
       totalFils: Number(r.total_fils),
       changeFils: Number(r.change_fils),
       duplicate: r.duplicate,
+      reservationWarning,
     });
   } catch (e) {
     return fail(e);

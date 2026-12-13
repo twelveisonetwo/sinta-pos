@@ -75,13 +75,10 @@ function UserBlock({ user, compact }: { user: CurrentUser; compact: boolean }) {
 function Brand({ compact }: { compact: boolean }) {
   return (
     <div className={cn("mb-6 flex items-center gap-2 px-1", compact && "justify-center")}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/logo.png" alt="" className="size-10 shrink-0 rounded-full ring-1 ring-sidebar-primary/40" />
-      {!compact && (
-        <div className="leading-tight">
-          <span className="font-display block text-xl">School POS</span>
-          <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-sidebar-primary">Cashier &amp; Stock</span>
-        </div>
+      {compact ? (
+        <span className="font-display flex size-10 items-center justify-center rounded-full border border-sidebar-primary/50 text-xl text-sidebar-primary">G</span>
+      ) : (
+        <span className="font-display text-2xl leading-none">Glam Glow <span className="text-sidebar-primary">Go</span></span>
       )}
     </div>
   );
@@ -124,7 +121,7 @@ export function MobileNav({ user }: { user: CurrentUser }) {
           <UserBlock user={user} compact={false} />
         </SheetContent>
       </Sheet>
-      <span className="font-display text-lg">School POS</span>
+      <span className="font-display text-lg">Glam Glow Go</span>
     </header>
   );
 }
