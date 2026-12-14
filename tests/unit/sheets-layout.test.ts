@@ -29,3 +29,22 @@ describe("sheet layout helpers", () => {
     expect(backoffMs(20)).toBe(3_600_000);
   });
 });
+
+describe("all-time total rows", () => {
+  it("adds up every day", async () => {
+    const { dailyTotalRow } = await import("@/lib/sheets/layout");
+    const row = dailyTotalRow([
+      { day: "2026-12-13", transactions: 2, items_sold: 3, gross_fils: 900, discount_fils: 0, tax_fils: 0, refunds_fils: 0, net_fils: 900 },
+      { day: "2026-12-14", transactions: "1", items_sold: "1", gross_fils: "50", discount_fils: "0", tax_fils: "0", refunds_fils: "50", net_fils: "0" },
+    ]);
+    expect(row).toEqual(["TOTAL (all time)", 3, 4, "0.950", "0.000", "0.000", "0.050", "0.900"]);
+  });
+  it("adds up every month", async () => {
+    const { monthlyTotalRow } = await import("@/lib/sheets/layout");
+    const row = monthlyTotalRow([
+      { month: "2026-11", revenue_fils: 1000, transactions: 4, items_sold: 5, best_sellers: "", inventory_summary: "" },
+      { month: "2026-12", revenue_fils: "350", transactions: "2", items_sold: "2", best_sellers: "", inventory_summary: "" },
+    ]);
+    expect(row).toEqual(["TOTAL (all time)", "1.350", 6, 7, "", ""]);
+  });
+});

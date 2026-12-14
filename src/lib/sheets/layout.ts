@@ -125,10 +125,23 @@ export function dailyRow(r: DailyRow): Cell[] {
     money(r.tax_fils), money(r.refunds_fils), money(r.net_fils)];
 }
 
+/** Last row of the Daily Sales tab: every day added up. */
+export function dailyTotalRow(rows: DailyRow[]): Cell[] {
+  const sum = (k: keyof DailyRow) => rows.reduce((t, r) => t + Number(r[k] ?? 0), 0);
+  return ["TOTAL (all time)", sum("transactions"), sum("items_sold"), money(sum("gross_fils")), money(sum("discount_fils")),
+    money(sum("tax_fils")), money(sum("refunds_fils")), money(sum("net_fils"))];
+}
+
 export interface MonthlyRow {
   month: string; revenue_fils: number | string; transactions: number | string; items_sold: number | string;
   best_sellers: string; inventory_summary: string;
 }
 export function monthlyRow(r: MonthlyRow): Cell[] {
   return [text(r.month), money(r.revenue_fils), Number(r.transactions), Number(r.items_sold), text(r.best_sellers), text(r.inventory_summary)];
+}
+
+/** Last row of the Monthly Reports tab: every month added up. */
+export function monthlyTotalRow(rows: MonthlyRow[]): Cell[] {
+  const sum = (k: keyof MonthlyRow) => rows.reduce((t, r) => t + Number(r[k] ?? 0), 0);
+  return ["TOTAL (all time)", money(sum("revenue_fils")), sum("transactions"), sum("items_sold"), "", ""];
 }
