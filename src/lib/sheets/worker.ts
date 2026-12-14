@@ -1,5 +1,5 @@
 import {
-  HEADERS, MONEY_COLUMNS, SALES_KEY_COLUMN, TABS, dailyRow, inventoryRow, monthlyRow, productRow, saleRow,
+  HEADERS, MONEY_COLUMNS, SALES_KEY_COLUMN, TABS, dailyRow, dailyTotalRow, monthlyTotalRow, inventoryRow, monthlyRow, productRow, saleRow,
 } from "./layout";
 import type { SheetConnection, SyncJob, SyncStore } from "./store";
 import type { Cell, SheetsApi } from "./types";
@@ -55,8 +55,8 @@ async function rewriteSummaryTabs(api: SheetsApi, store: SyncStore) {
   ]);
   await api.replace(TABS.products, [HEADERS.products, ...products.map(productRow)]);
   await api.replace(TABS.inventory, [HEADERS.inventory, ...inventory.map(inventoryRow)]);
-  await api.replace(TABS.daily, [HEADERS.daily, ...daily.map(dailyRow)]);
-  await api.replace(TABS.monthly, [HEADERS.monthly, ...monthly.map(monthlyRow)]);
+  await api.replace(TABS.daily, [HEADERS.daily, ...daily.map(dailyRow), [], dailyTotalRow(daily)]);
+  await api.replace(TABS.monthly, [HEADERS.monthly, ...monthly.map(monthlyRow), [], monthlyTotalRow(monthly)]);
 }
 
 /**

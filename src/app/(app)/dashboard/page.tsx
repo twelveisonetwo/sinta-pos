@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AlertTriangle, Banknote, CalendarDays, CalendarRange, Package, Receipt, ShoppingBag, TrendingUp } from "lucide-react";
+import { AlertTriangle, Banknote, Landmark, CalendarDays, CalendarRange, Package, Receipt, ShoppingBag, TrendingUp } from "lucide-react";
 import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { PageHeader } from "@/components/app/page-header";
@@ -15,7 +15,7 @@ export const metadata = { title: "Dashboard" };
 
 interface Period { gross_fils: number; refunds_fils: number; net_fils: number; transactions: number; items_sold: number; average_fils: number }
 interface Summary {
-  today: Period; week: Period; month: Period;
+  today: Period; week: Period; month: Period; all_time?: Period;
   best_sellers: { product_id: string; name: string; qty: number; revenue: number }[];
   low_stock: { id: string; name: string; sku: string | null; quantity: number; min_stock: number }[];
   recent: { id: string; receipt_number: string; created_at: string; total_fils: number; status: SaleStatus; item_count: number; customer_name: string | null; customer_grade: string | null; cashier: string | null }[];
@@ -36,6 +36,22 @@ export default async function DashboardPage() {
         description={`Here's how the stall is doing. ${formatDate(new Date())}`}
         actions={<Button asChild size="lg"><Link href="/pos"><ShoppingBag /> Open cashier</Link></Button>}
       />
+
+      {s.all_time && (
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-4 rounded-lg border border-gold/50 bg-card p-5">
+          <div className="flex items-center gap-3">
+            <Landmark className="size-6 text-gold" />
+            <div>
+              <p className="text-xs font-medium uppercase tracking-[0.25em] text-muted-foreground">Total collected, all time</p>
+              <p className="tabular text-4xl font-semibold tracking-tight text-primary">{formatBHD(Number(s.all_time.net_fils))}</p>
+            </div>
+          </div>
+          <p className="tabular text-sm text-muted-foreground">
+            {s.all_time.transactions} sales · {s.all_time.items_sold} items
+            {Number(s.all_time.refunds_fils) > 0 && <> · {formatBHD(Number(s.all_time.refunds_fils))} refunded</>}
+          </p>
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Sales today" value={formatBHD(Number(s.today.net_fils))} hint={`${s.today.transactions} transactions`} icon={Banknote} />
